@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>연잎 개구리 · Web AR</title>
+  <meta name="theme-color" content="#FFF4E8">
+  <!--
+    ============================================================
+     캐릭터 교체 방법 (개발 지식 없이 가능)
+     models 폴더 안의 두 파일을 같은 이름으로 덮어쓰기만 하세요.
+       - character.glb  : 안드로이드 + 미리보기용
+       - character.usdz : 아이폰 AR용
+     자세한 내용은 함께 드린 가이드 문서를 보세요.
+    ============================================================
+  -->
+  <script type="module" src="lib/model-viewer.min.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <style>
+    :root{
+      --bg:#FFF4E8; --ink:#2B1D14; --muted:#8A6F5C; --accent:#FF7A2F; --accent-ink:#fff;
+      --card:#FFFFFF; --line:#F1DCC7;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:var(--bg);color:var(--ink);
+      font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;
+      -webkit-font-smoothing:antialiased}
+    body{display:flex;flex-direction:column;min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+    header{padding:22px 22px 6px}
+    header .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--accent)}
+    header h1{font-size:26px;line-height:1.25;margin-top:6px;font-weight:800;letter-spacing:-.02em}
+    header p{font-size:14px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+    .stage{position:relative;flex:1;min-height:360px;margin:12px 16px 0;border-radius:28px;overflow:hidden;
+      background:radial-gradient(120% 80% at 50% 100%, #F6D9BD 0%, #FFF0E0 55%, #FFF8F0 100%);
+      border:1px solid var(--line)}
+    model-viewer{width:100%;height:100%;min-height:360px;--poster-color:transparent;background:transparent}
+
+    /* AR 버튼 */
+    .ar-btn{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);
+      display:flex;align-items:center;gap:10px;padding:16px 26px;border:0;border-radius:999px;
+      background:var(--accent);color:var(--accent-ink);font-size:17px;font-weight:800;letter-spacing:-.01em;
+      box-shadow:0 10px 24px rgba(255,122,47,.35);cursor:pointer;white-space:nowrap}
+    .ar-btn:active{transform:translateX(-50%) scale(.97)}
+    .ar-btn svg{width:22px;height:22px}
+
+    /* AR 중 안내 문구 (안드로이드 WebXR) */
+    .ar-hint{position:absolute;left:50%;top:max(24px,env(safe-area-inset-top));transform:translateX(-50%);
+      background:rgba(0,0,0,.6);color:#fff;font-size:15px;font-weight:600;padding:10px 16px;border-radius:999px;
+      display:none;white-space:nowrap}
+    model-viewer[ar-status="session-started"] .ar-hint,
+    model-viewer[ar-status="object-placed"] .ar-hint{display:block}
+
+    .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      color:var(--muted);font-size:14px;pointer-events:none}
+    model-viewer[data-loaded] + .loading{display:none}
+
+    .info{margin:14px 16px 18px;display:grid;gap:10px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-size:14px;line-height:1.55}
+    .card b{font-weight:800}
+    .card.warn{background:#FFF0E6;border-color:#FFC9A6}
+    .steps{list-style:none;display:grid;gap:6px;counter-reset:s}
+    .steps li{counter-increment:s;display:flex;gap:10px}
+    .steps li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;
+      background:var(--accent);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;margin-top:1px}
+    #qr{display:flex;gap:16px;align-items:center}
+    #qr .code{flex:none;width:132px;height:132px;background:#fff;border-radius:12px;padding:6px;border:1px solid var(--line)}
+    #qr .code img{width:100%;height:100%;image-rendering:pixelated}
+    .hidden{display:none!important}
+    footer{text-align:center;font-size:11px;color:var(--muted);padding:0 0 16px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">WEB AR PROTOTYPE</div>
+    <h1>책상 위에 연잎 개구리를<br>불러와 보세요</h1>
+    <p>앱 설치 없이 브라우저에서 바로 실행돼요.</p>
+  </header>
+
+  <div class="stage">
+    <model-viewer id="viewer"
+      src="models/character.glb"
+      ios-src="models/character.usdz"
+      poster="models/poster.webp"
+      alt="연잎을 들고 책상 위를 걸어다니는 개구리 캐릭터"
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      ar-placement="floor"
+      ar-scale="auto"
+      camera-controls
+      touch-action="pan-y"
+      autoplay
+      shadow-intensity="1"
+      shadow-softness="0.8"
+      exposure="1.05"
+      camera-orbit="20deg 70deg auto"
+      field-of-view="30deg"
+      interaction-prompt="none">
+      <button slot="ar-button" class="ar-btn" id="arBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+        내 책상에 놓기 (AR)
+      </button>
+      <div class="ar-hint" id="arHint">책상을 비추며 폰을 천천히 움직여 주세요</div>
+    </model-viewer>
+    <div class="loading">캐릭터 불러오는 중…</div>
+  </div>
+
+  <section class="info">
+    <!-- 카카오톡/인스타 등 앱 안 브라우저 -->
+    <div class="card warn hidden" id="inapp">
+      <b>앱 안의 브라우저에서는 AR이 안 돼요.</b><br>
+      오른쪽 위(또는 아래) <b>⋯ 메뉴 → "다른 브라우저로 열기"</b>를 눌러<br>
+      아이폰은 <b>Safari</b>, 안드로이드는 <b>Chrome</b>으로 열어 주세요.
+    </div>
+
+    <!-- 폰에서 AR 사용법 -->
+    <div class="card" id="howto">
+      <ol class="steps">
+        <li><span><b>"내 책상에 놓기"</b> 버튼을 누르세요. (카메라 권한을 허용해 주세요)</span></li>
+        <li><span>폰으로 <b>책상 표면을 천천히</b> 이리저리 비추세요.</span></li>
+        <li><span>캐릭터가 나타나면 <b>손가락으로 끌어서</b> 위치를 옮기고, <b>두 손가락</b>으로 크기·방향을 바꿀 수 있어요.</span></li>
+      </ol>
+    </div>
+
+    <!-- AR 미지원 기기 -->
+    <div class="card warn hidden" id="noar">
+      <b>이 기기/브라우저에서는 AR을 쓸 수 없어요.</b><br>
+      아이폰은 Safari, 안드로이드는 Chrome에서 열어 주세요. 안드로이드는 <b>Google Play 서비스(AR)</b>가 지원되는 기기여야 해요.
+    </div>
+
+    <!-- PC에서 열었을 때: QR -->
+    <div class="card hidden" id="qr">
+      <div class="code" id="qrCode"></div>
+      <div><b>휴대폰으로 스캔하세요</b><br>PC에서는 3D 미리보기만 돼요. 카메라 앱으로 QR을 찍으면 폰에서 바로 AR로 볼 수 있어요.</div>
+    </div>
+  </section>
+  <footer>Web AR prototype · model-viewer</footer>
+
+  <script>
+    (function () {
+      var ua = navigator.userAgent || "";
+      var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      var isAndroid = /Android/i.test(ua);
+      var isMobile = isIOS || isAndroid;
+      var isKakao = /KAKAOTALK/i.test(ua);
+      var isInApp = isKakao || /Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|everytimeApp|DaumApps|wv\)/i.test(ua);
+      var $ = function (id) { return document.getElementById(id); };
+
+      // 카카오톡 인앱 브라우저 → 기본 브라우저로 자동 전환
+      if (isKakao) {
+        location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href);
+      }
+      if (isInApp) $("inapp").classList.remove("hidden");
+
+      // PC → QR 코드 표시
+      if (!isMobile && window.qrcode) {
+        var qr = qrcode(0, "M");
+        qr.addData(location.href); qr.make();
+        $("qrCode").innerHTML = qr.createImgTag(6, 0);
+        $("qr").classList.remove("hidden");
+        $("howto").classList.add("hidden");
+      }
+
+      var mv = $("viewer");
+      mv.addEventListener("load", function () {
+        mv.setAttribute("data-loaded", "");
+        mv.play({ repetitions: Infinity });
+        // 폰인데 AR을 못 쓰는 경우 안내
+        if (isMobile && !isInApp && !mv.canActivateAR) {
+          $("noar").classList.remove("hidden");
+          $("arBtn").classList.add("hidden");
+        }
+      });
+
+      // AR 진행 상태에 따라 안내 문구 변경 (안드로이드 WebXR)
+      mv.addEventListener("ar-status", function (e) {
+        var hint = $("arHint");
+        if (e.detail.status === "session-started") hint.textContent = "책상을 비추며 폰을 천천히 움직여 주세요";
+        if (e.detail.status === "object-placed") {
+          hint.textContent = "끌어서 옮기고, 두 손가락으로 돌려 보세요";
+          setTimeout(function () { hint.style.opacity = "0"; }, 3500);
+        }
+        if (e.detail.status === "not-presenting") hint.style.opacity = "1";
+        if (e.detail.status === "failed") $("noar").classList.remove("hidden");
+      });
+    })();
+  </script>
+</body>
+</html>
